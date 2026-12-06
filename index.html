@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>客戶開發與成交溝通助手</title>
+<style>
+:root{--bg:#f7f2ea;--card:#fffdf9;--ink:#3b3228;--sub:#8a7d6e;--line:#e6ddd0;--acc:#b08968;--accbg:#efe3d3;--gray:#eeece8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1f1b17;--card:#2a2520;--ink:#efe6da;--sub:#a99b8a;--line:#3d352d;--acc:#d4ab86;--accbg:#3a3027;--gray:#332e28}}
+:root[data-theme="dark"]{--bg:#1f1b17;--card:#2a2520;--ink:#efe6da;--sub:#a99b8a;--line:#3d352d;--acc:#d4ab86;--accbg:#3a3027;--gray:#332e28}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 -apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+.w{max-width:860px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.5rem;margin:8px 0 4px}p.s{color:var(--sub);margin:0 0 16px}
+.search{width:100%;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:1rem}
+.tabs{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}
+.tab,.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 14px;border-radius:999px;cursor:pointer;font-size:.9rem}
+.tab.on,.btn.p{background:var(--acc);color:#fff;border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.cat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;cursor:pointer;text-align:left;color:var(--ink);font:inherit}
+.cat b{display:block;margin-bottom:4px}.cat span{color:var(--sub);font-size:.88rem}
+.cat:hover{border-color:var(--acc)}
+.it{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.q{font-weight:600;display:flex;gap:8px;justify-content:space-between;align-items:flex-start}
+.ic{border:0;background:var(--gray);color:var(--ink);border-radius:8px;padding:4px 10px;cursor:pointer;font-size:.8rem;white-space:nowrap}
+.ic.on{background:var(--accbg);color:var(--acc)}
+.blk{margin-top:10px;padding:10px 12px;background:var(--gray);border-radius:10px;font-size:.93rem}
+.blk small{display:flex;justify-content:space-between;color:var(--sub);margin-bottom:2px}
+.why{border-left:3px solid var(--acc);background:var(--accbg)}.no{border-left:3px solid #c46a5a}
+.back{margin-bottom:10px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit;margin-bottom:8px}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:560px){.fg{grid-template-columns:1fr}}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 18px;border-radius:999px;font-size:.9rem;opacity:0;transition:.2s;pointer-events:none}.toast.show{opacity:1}
+.em{color:var(--sub);text-align:center;padding:30px 0}
+</style></head><body><div class="w">
+<h1>客戶開發與成交溝通助手</h1>
+<p class="s">不只是複製話術，更要看懂「為什麼這樣問」，讓對話自然往下走。<br>目前為範例版，內容可自行編輯，詳見 README。</p>
+<input class="search" id="sq" placeholder="搜尋關鍵字，例如：預算、考慮、開場…">
+<div class="tabs"><button class="tab on" data-v="home">情境分類</button><button class="tab" data-v="chat">對話助手</button><button class="tab" data-v="ql">問句庫</button><button class="tab" data-v="fav">我的收藏</button><button class="tab" data-v="cli">客戶紀錄</button></div>
+<div id="app"></div></div><div class="toast" id="t"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+// 範例資料：t=情境名稱、d=簡述、i=問句清單
+// 每組問句：q=問句、r=自然口語的回覆範例、n=可延伸的下一個問題、w=為什麼這樣溝通、x=不建議的表達
+// 新增或修改內容時照這個格式編輯；情境順序要和下方 KW 關鍵字清單一一對應
+const D=[
+ {
+  "t": "第一次認識，怎麼開場",
+  "d": "破冰、拉近距離",
+  "i": [
+   {
+    "q": "想問你怎麼稱呼呀？",
+    "r": "我是○○，平常做＿＿的。你呢？怎麼稱呼比較順口？",
+    "n": "你平常除了工作，也會花時間經營網路嗎？",
+    "w": "先從稱呼開始，壓力最小。記住名字，後面才有被重視的感覺。",
+    "x": "一上來就介紹產品或問「你有沒有需求」。"
+   },
+   {
+    "q": "當初是什麼契機，讓你想踏入這個領域的？",
+    "r": "哇，聽起來很有故事耶！那你一開始最有感觸的是什麼呢？",
+    "n": "那你經營多久啦？",
+    "w": "問「契機」比問「做什麼」更容易聽到動機與價值觀，這些是後面需求的線索。",
+    "x": "連續問太多背景，像在填問卷。"
+   }
+  ]
+ },
+ {
+  "t": "了解客戶現況",
+  "d": "目前怎麼做、做得如何",
+  "i": [
+   {
+    "q": "那你現在經營得怎麼樣？",
+    "r": "（對方說還不錯）那很棒耶！感覺你已經找到適合自己的節奏了～是什麼讓你覺得有成效呢？",
+    "n": "如果還有一件事想再突破，你會想先改善哪一個？",
+    "w": "先肯定再好奇，對方才願意多說，而不是覺得被挑毛病。",
+    "x": "對方說很好，你立刻追問「那你的瓶頸是什麼」。"
+   },
+   {
+    "q": "你之前有嘗試過哪些方法？效果如何？",
+    "r": "原來你已經試過這些了，真的很用心。你覺得哪個部分最卡？",
+    "n": "這個問題大概困擾你多久了？",
+    "w": "了解已嘗試的方法，能避免重複建議，也看出對方的執行力。",
+    "x": "否定對方過去的做法。"
+   }
+  ]
+ },
+ {
+  "t": "客戶說沒有預算",
+  "d": "價格與預算顧慮",
+  "i": [
+   {
+    "q": "除了預算，還有沒有其他想先確認的地方？",
+    "r": "我理解，預算本來就要好好評估。那我想確認一下，是現在時機不太適合，還是對成果還有些疑慮？",
+    "n": "如果成果有把握，你覺得合理的投入大概會在哪個範圍？",
+    "w": "「沒預算」常是代稱，可能是時間、信任或優先順序。先釐清再回應。",
+    "x": "馬上打折、或說「很多人都這樣說，但後來都……」。"
+   }
+  ]
+ },
+ {
+  "t": "客戶說想再考慮",
+  "d": "猶豫與延遲決定",
+  "i": [
+   {
+    "q": "你目前比較需要考慮的是預算、時間，還是對成果還有疑慮？",
+    "r": "當然可以！我希望你是充分了解之後再決定。有不清楚的地方，我可以先幫你釐清。",
+    "n": "那你希望我什麼時候再跟你聯絡比較好？",
+    "w": "給三個選項，客戶比較容易具體說出卡點，而不是敷衍。",
+    "x": "「那你什麼時候決定？」「再不報名就沒名額了」。"
+   }
+  ]
+ }
+];
+const QL=[{"t":"破冰與建立關係","l":["想問你怎麼稱呼呀？","你平常是在北部地區嗎？","你平常除了工作，也會花時間經營網路嗎？"]},{"t":"探索現況與瓶頸","l":["那你現在經營得怎麼樣？","你之前有嘗試過哪些方法？效果如何？","這個問題大概困擾你多久了？"]}];
+const L={f:[],c:[]};try{L.f=JSON.parse(localStorage.getItem("f")||"[]");L.c=JSON.parse(localStorage.getItem("c")||"[]")}catch(e){}
+const sv=()=>{try{localStorage.setItem("f",JSON.stringify(L.f));localStorage.setItem("c",JSON.stringify(L.c))}catch(e){}};
+const A=document.getElementById("app"),S=document.getElementById("sq");let V="home",C=null;
+const E=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+function toast(m){const t=document.getElementById("t");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1400)}
+function cp(s){const d=decodeURIComponent(s);(navigator.clipboard?navigator.clipboard.writeText(d):Promise.reject()).then(()=>toast("已複製"),()=>{const a=document.createElement("textarea");a.value=d;document.body.appendChild(a);a.select();try{document.execCommand("copy");toast("已複製")}catch(e){toast("請長按文字手動複製")}a.remove()})}
+function fav(id){const i=L.f.indexOf(id);i<0?L.f.push(id):L.f.splice(i,1);sv();go()}
+const cb=s=>`<button class="ic" onclick="cp('${encodeURIComponent(s)}')">複製</button>`;
+function card(id,x){const on=L.f.includes(id);return`<div class="it"><div class="q"><span>${E(x.q)}</span><span style="display:flex;gap:6px">${cb(x.q)}<button class="ic ${on?"on":""}" onclick="fav('${id}')">${on?"★ 已收藏":"☆ 收藏"}</button></span></div>
+<div class="blk"><small>自然口語的回覆範例 ${cb(x.r)}</small>${E(x.r)}</div>
+<div class="blk"><small>可以延伸的下一個問題 ${cb(x.n)}</small>${E(x.n)}</div>
+<div class="blk why"><small>為什麼這樣溝通</small>${E(x.w)}</div>
+<div class="blk no"><small>不建議的表達</small>${E(x.x)}</div></div>`}
+const all=()=>D.flatMap((c,a)=>c.i.map((x,b)=>({id:a+"-"+b,x,c:c.t})));
+function go(){const q=S.value.trim().toLowerCase();document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("on",b.dataset.v==V&&!q));
+if(q){const r=all().filter(o=>Object.values(o.x).concat(o.c).join(" ").toLowerCase().includes(q));const rq=QL.flatMap(g=>g.l.filter(s=>s.toLowerCase().includes(q)));A.innerHTML=`<p class="s">找到 ${r.length+rq.length} 筆結果</p>`+(r.map(o=>card(o.id,o.x)).join("")+(rq.length?`<div class="it">${rq.map(qr).join("")}</div>`:"")||'<div class="em">沒有符合的內容，換個關鍵字試試</div>');return}
+if(V=="chat")return chat();
+if(V=="ql"){A.innerHTML="<p class='s'>依對話階段整理的單句問題，點「複製」直接使用。</p>"+QL.map(g=>`<div class="it"><b>${E(g.t)}</b>${g.l.map(qr).join("")}</div>`).join("");return}
+if(V=="fav"){const r=all().filter(o=>L.f.includes(o.id));A.innerHTML=r.map(o=>card(o.id,o.x)).join("")||'<div class="em">還沒有收藏，點問句右上角的「☆ 收藏」就會出現在這裡</div>';return}
+if(V=="cli")return cli();
+if(C!==null){const c=D[C];A.innerHTML=`<button class="btn back" onclick="C=null;go()">← 回到分類</button><h2>${E(c.t)}</h2>`+c.i.map((x,b)=>card(C+"-"+b,x)).join("");return}
+A.innerHTML=`<div class="grid">`+D.map((c,a)=>`<button class="cat" onclick="C=${a};go();scrollTo(0,0)"><b>${E(c.t)}</b><span>${E(c.d)}・${c.i.length} 組問句</span></button>`).join("")+`</div>`}
+const qr=s=>`<div class="q" style="font-weight:400;padding:8px 0;border-bottom:1px solid var(--line)"><span>${E(s)}</span>${cb(s)}</div>`;
+let CI=-1,RS="";
+// 關鍵字清單：第 N 組關鍵字對應上方 D 的第 N 個情境
+const KW=[["你好","認識","哈囉","嗨","怎麼稱呼","第一次"],["還不錯","經營","目前","現在","做多久","還好"],["沒預算","太貴","很貴","價格","費用","預算","沒錢"],["考慮","想想","再看","商量","問老公","問家人","晚點","不急"]];
+const sug=t=>KW.map((k,i)=>[i,k.filter(w=>t.includes(w)).length]).filter(a=>a[1]).sort((a,b)=>b[1]-a[1]).slice(0,2);
+const hist=c=>(c.h&&c.h.length)?`<div class="it"><b>${E(c.n)} 的對話記錄</b>${c.h.map((h,j)=>`<div class="blk"><small>${E(h.t)}${h.k?"・"+E(h.k):""}</small>客戶：${E(h.s)}<input style="margin:6px 0 0" placeholder="我回了什麼…（記下來，AI 之後會參考）" value="${E(h.m||"")}" onchange="L.c[${L.c.indexOf(c)}].h[${j}].m=this.value;sv()"></div>`).join("")}</div>`:"";
+function send(){const g=id=>document.getElementById(id);const s=g("sd").value.trim();if(!s){toast("請先輸入客戶說了什麼");return}
+if(CI<0){const n=g("nn").value.trim();if(!n){toast("請填寫客戶稱呼");return}L.c.unshift({n,p:g("pp").value.trim(),s:"初步認識",d:"",a:"",g:"",o:"",h:[]});CI=0}
+const c=L.c[CI];c.h=c.h||[];const sc=sug(s);c.h.unshift({t:new Date().toLocaleString("zh-TW",{hour12:false}),s,k:sc.map(a=>D[a[0]].t).join("、")});sv();
+const rs=sc.length?sc:[[1,0],[2,0]];
+RS=`<p class="s">判斷情境：${sc.length?sc.map(a=>E(D[a[0]].t)).join("、"):"沒有找到明確關鍵字，先用開放式問題了解對方"}（已記錄到 ${E(c.n)}）</p>`+rs.map(a=>D[a[0]].i.map((x,b)=>card(a[0]+"-"+b,x)).join("")).join("");chat()}
+function chat(){if(CI>=L.c.length)CI=-1;const c=L.c[CI];A.innerHTML=`<div class="it"><b>記錄客戶回覆</b><select onchange="CI=+this.value;RS='';chat()" style="margin-top:8px"><option value="-1">＋ 新客戶</option>${L.c.map((x,i)=>`<option value="${i}" ${i==CI?"selected":""}>${E(x.n)}</option>`).join("")}</select>${CI<0?`<div class="fg"><input id="nn" placeholder="客戶稱呼"><input id="pp" placeholder="產業／產品"></div>`:""}<textarea id="sd" rows="3" placeholder="輸入客戶剛剛說了什麼，例如：我最近沒預算、我想再考慮一下"></textarea><button class="btn p" onclick="send()">記錄並給我回覆建議</button> ${window.claude?`<button class="btn p" onclick="sendAI()">🤖 AI 理解並建議</button>`:""}</div>${RS}${c?hist(c):""}`}
+const kwHtml=s=>{const sc=sug(s);const rs=sc.length?sc:[[1,0],[2,0]];return rs.map(a=>D[a[0]].i.map((x,b)=>card(a[0]+'-'+b,x)).join('')).join('')};
+const T=v=>String(v||'');
+async function sendAI(){const g=id=>document.getElementById(id);const s=g('sd').value.trim();if(!s){toast('請先輸入客戶說了什麼');return}
+let sm=null;try{sm=await window.claude.use('sample')}catch(e){}
+if(!sm){toast('AI 功能目前無法使用，改用關鍵字比對');send();return}
+if(CI<0){const n=g('nn').value.trim();if(!n){toast('請填寫客戶稱呼');return}L.c.unshift({n,p:g('pp').value.trim(),s:'初步認識',d:'',a:'',g:'',o:'',h:[]});CI=0}
+const c=L.c[CI];c.h=c.h||[];const past=c.h.slice(0,6).reverse().map(h=>'客戶說：'+h.s+(h.m?'\n我的回覆：'+h.m:'')).join('\n');
+const ent={t:new Date().toLocaleString('zh-TW',{hour12:false}),s,k:''};c.h.unshift(ent);sv();
+RS='<div class="it em">🤖 AI 正在理解客戶的話…</div>';chat();
+const p=`你是資深的客戶溝通教練，協助使用者回覆客戶。
+客戶：${c.n}；產業：${c.p||'未提供'}；目前階段：${c.s}；目標：${c.g||'未提供'}；備註：${c.o||'無'}
+先前對話：
+${past||'（無）'}
+客戶最新說的話：「${s}」
+原則：語氣自然親切、像朋友聊天、不像制式話術；先肯定再好奇；不保證成效或收入；不施壓；結尾給對方可以輕鬆回答的問題。
+請只回傳 JSON，不要其他文字：{"situation":"目前情境（10字內）","real_meaning":"客戶這句話背後真正的意思或顧慮","emotion":"客戶的情緒或態度","replies":[{"label":"策略名稱","text":"可直接複製的繁體中文回覆","why":"為什麼這樣回"}],"next_question":"建議接著問的下一個問題","avoid":"此時不建議說的話","category":最接近的情境編號數字}
+replies 請給 3 種不同策略。情境編號：${D.map((d,i)=>i+'='+d.t).join('；')}`;
+try{const r=await sm.json(p,{cache:false});ent.k=T(r.situation);sv();
+RS=`<div class="it"><b>🤖 AI 理解</b><div class="blk"><small>情境</small>${E(T(r.situation))}</div><div class="blk"><small>客戶真正的意思</small>${E(T(r.real_meaning))}</div><div class="blk"><small>情緒／態度</small>${E(T(r.emotion))}</div></div>`+(r.replies||[]).slice(0,3).map(x=>`<div class="it"><b>${E(T(x.label))}</b><div class="blk"><small>建議回覆 ${cb(T(x.text))}</small>${E(T(x.text))}</div><div class="blk why"><small>為什麼這樣回</small>${E(T(x.why))}</div></div>`).join('')+`<div class="it"><div class="blk"><small>接著可以問 ${cb(T(r.next_question))}</small>${E(T(r.next_question))}</div><div class="blk no"><small>不建議的說法</small>${E(T(r.avoid))}</div></div><p class="s">資料庫中相關的參考範例：</p>`+(D[r.category]?D[r.category].i.map((x,b)=>card(r.category+'-'+b,x)).join(''):kwHtml(s))}
+catch(e){RS=`<p class="s">AI 暫時無法使用（${E(T(e&&(e.message||e.code))||'未知錯誤')}），改用關鍵字比對：</p>`+kwHtml(s)}
+chat()}
+async function xp(csv){
+if(!L.c.length){toast('還沒有客戶資料');return}
+let dl=null;try{dl=await window.claude.use('downloads')}catch(e){}
+if(!dl)dl={save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data]));const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}};
+const f=n=>String(n||'');
+const A1=[['稱呼','產業／產品','階段','目標／痛點','備註','下次追蹤日','邀約時間','最近一次客戶說','最近一次我的回覆','對話筆數']].concat(L.c.map(c=>{const h=(c.h||[])[0]||{};return [c.n,c.p,c.s,c.g,c.o,c.d,(c.a||'').replace('T',' '),h.s,h.m,(c.h||[]).length].map(f)}));
+const B1=[['客戶','時間','情境','客戶說','我的回覆']];L.c.forEach(c=>(c.h||[]).slice().reverse().forEach(h=>B1.push([c.n,h.t,h.k,h.s,h.m].map(f))));
+const day=new Date().toISOString().slice(0,10);
+try{
+if(csv||!window.XLSX){const q=r=>r.map(v=>'"'+v.replace(/"/g,'""')+'"').join(',');await dl.save({filename:'客戶紀錄-'+day+'.csv',data:'\ufeff'+A1.map(q).join('\r\n')})}
+else{const wb=XLSX.utils.book_new();const s1=XLSX.utils.aoa_to_sheet(A1),s2=XLSX.utils.aoa_to_sheet(B1);s1['!cols']=[{wch:12},{wch:16},{wch:10},{wch:24},{wch:30},{wch:12},{wch:18},{wch:30},{wch:30},{wch:8}];s2['!cols']=[{wch:12},{wch:20},{wch:14},{wch:40},{wch:40}];XLSX.utils.book_append_sheet(wb,s1,'客戶總表');XLSX.utils.book_append_sheet(wb,s2,'對話記錄');await dl.save({filename:'客戶紀錄-'+day+'.xlsx',data:XLSX.write(wb,{bookType:'xlsx',type:'array'})})}
+toast('已匯出')}catch(e){if(!e||e.code!=='declined')toast('匯出失敗：'+((e&&(e.message||e.code))||'未知錯誤'))}}
+const ST=["初步認識","了解現況","探索需求","介紹方案","邀約諮詢","考慮中","已成交","長期追蹤"];
+function cli(){A.innerHTML=`<div style="margin-bottom:12px"><button class="btn p" onclick="xp()">⬇ 匯出 Excel（.xlsx）</button> <button class="btn" onclick="xp(1)">匯出 CSV</button></div><div class="it"><b>新增客戶</b><div class="fg" style="margin-top:8px"><input id="n" placeholder="稱呼"><input id="p" placeholder="產業／產品"><select id="s">${ST.map(s=>`<option>${s}</option>`).join("")}</select><div><label style="font-size:.8rem;color:var(--sub)">下次追蹤日</label><input id="d" type="date"></div><div><label style="font-size:.8rem;color:var(--sub)">邀約時間</label><input id="a" type="datetime-local"></div></div><input id="g" placeholder="目標或痛點"><textarea id="o" rows="2" placeholder="備註、下一步適合做什麼"></textarea><button class="btn p" onclick="add()">儲存客戶</button></div>`+(L.c.map((c,i)=>`<div class="it"><div class="q"><span>${E(c.n)} <small style="color:var(--sub);font-weight:400">${E(c.p)}</small></span><span style="display:flex;gap:6px"><button class="ic" onclick="CI=${i};RS='';V='chat';go()">新增對話</button><button class="ic" onclick="L.c.splice(${i},1);sv();go()">刪除</button></span></div><select onchange="L.c[${i}].s=this.value;sv()">${ST.map(s=>`<option ${s==c.s?"selected":""}>${s}</option>`).join("")}</select><label style="font-size:.8rem;color:var(--sub)">邀約時間</label><input type="datetime-local" value="${E(c.a||"")}" onchange="L.c[${i}].a=this.value;sv()"><div style="font-size:.9rem;color:var(--sub)">${c.g?"目標："+E(c.g)+"<br>":""}${c.o?E(c.o)+"<br>":""}${c.d?"下次追蹤："+E(c.d):""}</div>${hist(c)}</div>`).join("")||'<div class="em">還沒有客戶紀錄</div>')}
+function add(){const v=i=>document.getElementById(i).value.trim();if(!v("n")){toast("請先填寫稱呼");return}L.c.unshift({n:v("n"),p:v("p"),s:v("s"),d:v("d"),a:v("a"),g:v("g"),o:v("o")});sv();go();toast("已儲存")}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{V=b.dataset.v;C=null;S.value="";go()});S.oninput=go;go();
+</script></body></html>
